@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ride Buddy — Campus Ride Sharing</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-900 pb-24 max-w-md mx-auto bg-white min-h-screen shadow-xl relative">
+
+  <!-- LOGIN GATE (COLLEGE SCHOLAR ID SIGN IN ONLY) -->
+  <div id="loginGate" class="fixed inset-0 z-50 bg-gradient-to-br from-indigo-700 via-indigo-600 to-purple-700 text-white flex items-center justify-center p-5 overflow-y-auto">
+    <div class="bg-white text-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center gap-3">
+        <div class="bg-indigo-600 text-white p-2.5 rounded-2xl"><i data-lucide="shield-check" class="w-6 h-6"></i></div>
+        <div>
+          <h1 class="font-extrabold text-xl leading-tight">Ride Buddy</h1>
+          <p class="text-xs text-slate-500">College Scholar ID Sign In</p>
+        </div>
+      </div>
+
+      <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-[11px] text-indigo-900 space-y-1">
+        <p class="font-bold">Official Campus Login</p>
+        <p>Sign in using your college portal <strong>Scholar ID</strong> and <strong>Password</strong>. No new account registration is required.</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 uppercase">Scholar ID <span class="text-red-500">(Mandatory)</span></label>
+          <input id="loginScholarId" type="text" required placeholder="e.g. 2026041" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 uppercase">Student Name <span class="text-slate-400 font-normal">(Optional / Fallback)</span></label>
+          <input id="loginStudentName" type="text" placeholder="e.g. Rohan Verma" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 uppercase">College Password <span class="text-red-500">(Mandatory)</span></label>
+          <input id="loginPassword" type="password" required placeholder="Enter college portal password" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+
+      <button id="authSubmitBtn" onclick="loginWithScholarId()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm shadow-lg transition">
+        Sign In with College ID
+      </button>
+
+      <p class="text-[10px] text-center text-slate-400">
+        Your password is never saved in the app or browser — it is verified only on the college server.
+      </p>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-indigo-600 text-white px-4 py-3 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="bg-white/20 p-2 rounded-xl shrink-0"><i data-lucide="bike" class="w-5 h-5"></i></div>
+      <div class="min-w-0">
+        <h1 class="font-bold text-lg leading-tight truncate">Ride Buddy</h1>
+        <p class="text-[11px] text-indigo-100 truncate" id="headerUser">Verified Campus Network</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="openModal('authModal')" class="bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Profile
+      </button>
+      <button onclick="logoutScholar()" title="Sign Out" class="bg-white/15 hover:bg-red-500/80 px-2 py-1.5 rounded-lg text-xs font-medium">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
+
+  <!-- Main Content -->
+  <main class="p-4">
+
+    <!-- TAB 1: FIND A RIDE -->
+    <section id="tab-find" class="space-y-4">
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+        <input id="searchInput" oninput="renderRides()" type="text" placeholder="Search pickup, drop, rider, or Scholar ID..." class="w-full pl-9 pr-3 py-2.5 bg-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button onclick="toggleFilter('all')" id="flt-all" class="flt-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-600 text-white whitespace-nowrap">All Rides</button>
+        <button onclick="toggleFilter('girls')" id="flt-girls" class="flt-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">Girls Only</button>
+        <button onclick="toggleFilter('helmet')" id="flt-helmet" class="flt-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">Extra Helmet</button>
+        <button onclick="toggleFilter('bike')" id="flt-bike" class="flt-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">Bike / Scooty</button>
+        <button onclick="toggleFilter('car')" id="flt-car" class="flt-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">Car</button>
+      </div>
+
+      <div id="ridesList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: POST A RIDE -->
+    <section id="tab-post" class="hidden space-y-4">
+      <h2 class="font-bold text-lg">Post a New Ride</h2>
+      <p class="text-xs text-slate-500 -mt-3">Publish to the campus feed and split fuel costs fairly.</p>
+
+      <div class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Pickup Point</label>
+          <input id="postFrom" type="text" placeholder="e.g. Main Gate" class="w-full mt-1 p-2.5 bg-white border rounded-xl text-sm" />
+          <div class="flex gap-1.5 flex-wrap mt-1.5">
+            <button type="button" onclick="setVal('postFrom','Main Gate')" class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">Main Gate</button>
+            <button type="button" onclick="setVal('postFrom','Hostel Block A')" class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">Hostel A</button>
+            <button type="button" onclick="setVal('postFrom','Library')" class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">Library</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Drop Point</label>
+          <input id="postTo" type="text" placeholder="e.g. Rani Kamlapati Station" class="w-full mt-1 p-2.5 bg-white border rounded-xl text-sm" />
+          <div class="flex gap-1.5 flex-wrap mt-1.5">
+            <button type="button" onclick="setVal('postTo','MP Nagar')" class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">MP Nagar</button>
+            <button type="button" onclick="setVal('postTo','Rani Kamlapati Station')" class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">RKMP Station</button>
+            <button type="button" onclick="setVal('postTo','DB City Mall')" class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">DB Mall</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Departure Time</label>
+            <input id="postTime" type="time" value="17:30" class="w-full mt-1 p-2.5 bg-white border rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Vehicle</label>
+            <select id="postVehicle" onchange="autoCalcFare()" class="w-full mt-1 p-2.5 bg-white border rounded-xl text-sm">
+              <option value="Bike">Bike / Scooty</option>
+              <option value="Car">Car</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Seats Available</label>
+            <input id="postSeats" type="number" min="1" max="4" value="1" class="w-full mt-1 p-2.5 bg-white border rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Fuel Split (INR / seat)</label>
+            <input id="postFare" type="number" value="25" class="w-full mt-1 p-2.5 bg-white border rounded-xl text-sm font-bold text-emerald-700" />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-1">
+          <label class="flex items-center gap-2 text-xs font-medium"><input id="postHelmet" type="checkbox" checked class="w-4 h-4 accent-indigo-600" /> Extra Helmet Available</label>
+          <label class="flex items-center gap-2 text-xs font-medium"><input id="postGirls" type="checkbox" class="w-4 h-4 accent-pink-600" /> Girls-Only Ride</label>
+          <label class="flex items-center gap-2 text-xs font-medium"><input id="postRecurring" type="checkbox" class="w-4 h-4 accent-indigo-600" /> Daily Recurring Buddy Ride</label>
+        </div>
+
+        <button onclick="createRide()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl text-sm shadow-md">Publish Ride</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: CHATS (AUTO-EXPIRING 2 HRS) -->
+    <section id="tab-chat" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-lg">Active Ride Chats</h2>
+        <span class="text-[11px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium">Auto-deletes in 2 hrs</span>
+      </div>
+      <div id="chatContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: WALLET & UPI -->
+    <section id="tab-wallet" class="hidden space-y-4">
+      <div class="bg-gradient-to-br from-indigo-600 to-purple-700 text-white p-5 rounded-2xl shadow-lg">
+        <p class="text-xs text-indigo-100">Total Fuel Money Earned / Saved</p>
+        <h2 class="text-3xl font-extrabold mt-1" id="totalEarnings">₹0</h2>
+        <p class="text-xs text-indigo-100 mt-2" id="walletBreakdown">Direct settlements • Zero commission</p>
+      </div>
+
+      <div class="bg-slate-50 p-4 rounded-2xl border space-y-2">
+        <h3 class="font-semibold text-sm">Your UPI Details</h3>
+        <div class="flex gap-2">
+          <input id="myUpi" type="text" placeholder="yourname@okaxis" class="flex-1 p-2.5 bg-white border rounded-xl text-sm" />
+          <button onclick="copyText(document.getElementById('myUpi').value, 'UPI ID copied to clipboard.')" class="px-3 bg-indigo-50 text-indigo-700 rounded-xl text-xs font-semibold">Copy</button>
+        </div>
+        <button onclick="saveProfile()" class="w-full bg-slate-900 text-white py-2 rounded-xl text-xs font-semibold">Save UPI ID</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 flex justify-around py-2 z-30">
+    <button onclick="switchTab('find')" class="nav-btn text-indigo-600 flex flex-col items-center gap-0.5 text-[11px] font-medium" id="nav-find"><i data-lucide="compass" class="w-5 h-5"></i>Find</button>
+    <button onclick="switchTab('post')" class="nav-btn text-slate-400 flex flex-col items-center gap-0.5 text-[11px] font-medium" id="nav-post"><i data-lucide="plus-circle" class="w-5 h-5"></i>Post</button>
+    <button onclick="switchTab('chat')" class="nav-btn text-slate-400 flex flex-col items-center gap-0.5 text-[11px] font-medium" id="nav-chat"><i data-lucide="message-circle" class="w-5 h-5"></i>Chats</button>
+    <button onclick="switchTab('wallet')" class="nav-btn text-slate-400 flex flex-col items-center gap-0.5 text-[11px] font-medium" id="nav-wallet"><i data-lucide="wallet" class="w-5 h-5"></i>Wallet</button>
+  </nav>
+
+  <!-- Profile Modal -->
+  <div id="authModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">Scholar Profile</h3>
+        <button onclick="closeModal('authModal')"><i data-lucide="x" class="w-5 h-5 text-slate-400"></i></button>
+      </div>
+      <input id="profScholarId" type="text" disabled class="w-full p-2.5 border rounded-xl text-sm font-mono bg-slate-100 text-slate-600" />
+      <input id="profName" type="text" placeholder="Full Name (visible to others)" class="w-full p-2.5 border rounded-xl text-sm bg-white text-slate-900" />
+      <input id="profVehicle" type="text" placeholder="Vehicle No. (e.g. MP04 AB 1234)" class="w-full p-2.5 border rounded-xl text-sm uppercase" />
+      <button onclick="saveProfile()" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-semibold text-sm">Save Vehicle / UPI</button>
+    </div>
+  </div>
+
+  <!-- Multi-Option Pay Online Modal -->
+  <div id="upiModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5 my-auto">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <h3 class="font-bold text-base">Pay Online</h3>
+          <p id="upiInfo" class="text-xs text-slate-600"></p>
+          <p class="text-[10px] text-emerald-700 font-medium mt-0.5">Direct student-to-student settlement • Zero commission</p>
+        </div>
+        <button onclick="closeModal('upiModal')"><i data-lucide="x" class="w-5 h-5 text-slate-400"></i></button>
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl text-[11px] font-semibold">
+        <button type="button" id="payTab-upi" onclick="selectPayMethod('upi')" class="pay-tab bg-white text-indigo-700 py-1.5 rounded-lg shadow-sm">UPI</button>
+        <button type="button" id="payTab-card" onclick="selectPayMethod('card')" class="pay-tab text-slate-600 py-1.5 rounded-lg">Card</button>
+        <button type="button" id="payTab-netbanking" onclick="selectPayMethod('netbanking')" class="pay-tab text-slate-600 py-1.5 rounded-lg">Banking</button>
+        <button type="button" id="payTab-wallet" onclick="selectPayMethod('wallet')" class="pay-tab text-slate-600 py-1.5 rounded-lg">Wallet</button>
+      </div>
+
+      <div id="payPanel-upi" class="space-y-3 text-center">
+        <div class="flex items-center justify-center gap-2 bg-slate-100 px-3 py-2 rounded-xl">
+          <span id="upiHandleText" class="text-xs font-mono font-semibold text-slate-800 truncate"></span>
+          <button type="button" onclick="copyText(currentUpiHandle, 'UPI ID copied to clipboard.')" class="text-xs bg-indigo-600 text-white px-2.5 py-1 rounded-lg font-semibold shrink-0">Copy</button>
+        </div>
+        <img id="upiQrImg" class="mx-auto w-40 h-40 rounded-xl border p-2" alt="UPI QR Code" />
+        <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
+          <a id="upiDeepLink" href="#" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl">UPI App</a>
+          <a id="gpayDeepLink" href="#" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl">Google Pay</a>
+          <a id="phonepeDeepLink" href="#" class="bg-purple-600 hover:bg-purple-700 text-white py-2.5 rounded-xl">PhonePe</a>
+          <a id="paytmDeepLink" href="#" class="bg-sky-600 hover:bg-sky-700 text-white py-2.5 rounded-xl">Paytm</a>
+        </div>
+        <button type="button" onclick="confirmPayment('UPI')" class="w-full border border-emerald-600 text-emerald-700 py-2 rounded-xl text-xs font-semibold">Mark UPI Payment Completed</button>
+      </div>
+
+      <div id="payPanel-card" class="hidden space-y-2.5 text-left">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-600">Cardholder Name</label>
+          <input id="cardHolder" type="text" placeholder="Name on card" class="w-full mt-1 p-2.5 border rounded-xl text-xs" />
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-600">Card Number</label>
+          <input id="cardNumber" type="text" inputmode="numeric" maxlength="19" placeholder="1234 5678 9012 3456" class="w-full mt-1 p-2.5 border rounded-xl text-xs font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Expiry (MM/YY)</label>
+            <input id="cardExpiry" type="text" maxlength="5" placeholder="08/29" class="w-full mt-1 p-2.5 border rounded-xl text-xs font-mono" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">CVV</label>
+            <input id="cardCvv" type="password" inputmode="numeric" maxlength="4" placeholder="123" class="w-full mt-1 p-2.5 border rounded-xl text-xs font-mono" />
+          </div>
+        </div>
+        <button type="button" onclick="submitCardPayment()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold text-xs">Pay with Card</button>
+      </div>
+
+      <div id="payPanel-netbanking" class="hidden space-y-2.5 text-left">
+        <label class="text-[11px] font-semibold text-slate-600">Select Bank</label>
+        <select id="bankSelect" class="w-full p-2.5 border rounded-xl text-xs bg-white">
+          <option value="State Bank of India">State Bank of India (SBI)</option>
+          <option value="HDFC Bank">HDFC Bank</option>
+          <option value="ICICI Bank">ICICI Bank</option>
+          <option value="Axis Bank">Axis Bank</option>
+          <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
+        </select>
+        <button type="button" onclick="confirmPayment('Net Banking')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold text-xs">Proceed to Net Banking</button>
+      </div>
+
+      <div id="payPanel-wallet" class="hidden space-y-2.5 text-left">
+        <label class="text-[11px] font-semibold text-slate-600">Select Digital Wallet</label>
+        <select id="walletSelect" class="w-full p-2.5 border rounded-xl text-xs bg-white">
+          <option value="Amazon Pay">Amazon Pay</option>
+          <option value="Paytm Wallet">Paytm Wallet</option>
+          <option value="Mobikwik">MobiKwik</option>
+          <option value="Freecharge">Freecharge</option>
+        </select>
+        <button type="button" onclick="confirmPayment('Wallet')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold text-xs">Pay with Wallet</button>
+      </div>
+
+      <button type="button" onclick="closeModal('upiModal')" class="w-full text-xs text-slate-500 pt-1">Close</button>
+    </div>
+  </div>
+
+  <!-- 5-Star Rating Modal -->
+  <div id="ratingModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xs p-5 text-center space-y-3">
+      <h3 class="font-bold text-base">Rate Your Ride Buddy</h3>
+      <p id="ratingTarget" class="text-xs text-slate-500"></p>
+      <div id="starRow" class="flex justify-center gap-2 py-1">
+        <button onclick="selectStar(1)" class="star-btn text-3xl text-slate-300">★</button>
+        <button onclick="selectStar(2)" class="star-btn text-3xl text-slate-300">★</button>
+        <button onclick="selectStar(3)" class="star-btn text-3xl text-slate-300">★</button>
+        <button onclick="selectStar(4)" class="star-btn text-3xl text-slate-300">★</button>
+        <button onclick="selectStar(5)" class="star-btn text-3xl text-slate-300">★</button>
+      </div>
+      <textarea id="ratingNote" rows="2" placeholder="Optional feedback..." class="w-full p-2.5 border rounded-xl text-xs"></textarea>
+      <button onclick="submitRating()" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-semibold text-sm">Submit Rating</button>
+      <button onclick="closeModal('ratingModal')" class="text-xs text-slate-500">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Ride Booking Confirmation Modal (Rapido/Uber style) -->
+  <div id="bookingModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">Instant Booking</span>
+          <h3 class="font-bold text-base mt-1">Confirm Your Ride</h3>
+        </div>
+        <button onclick="closeModal('bookingModal')"><i data-lucide="x" class="w-5 h-5 text-slate-400"></i></button>
+      </div>
+
+      <div id="bookingSummary" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1.5"></div>
+
+      <div>
+        <label class="text-[11px] font-semibold text-slate-600">Seats to Book</label>
+        <select id="bookingSeatsCount" onchange="updateBookingTotal()" class="w-full mt-1 p-2.5 border rounded-xl text-sm bg-white font-semibold"></select>
+      </div>
+
+      <div>
+        <label class="text-[11px] font-semibold text-slate-600">Settlement Mode</label>
+        <select id="bookingPayMode" class="w-full mt-1 p-2.5 border rounded-xl text-sm bg-white">
+          <option value="UPI / Online">UPI / Online (after booking)</option>
+          <option value="Cash Split">Cash Fuel Split</option>
+        </select>
+      </div>
+
+      <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">
+        <span class="text-xs font-semibold text-emerald-900">Estimated Total</span>
+        <span id="bookingTotalPrice" class="text-base font-extrabold text-emerald-700">₹0</span>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeModal('bookingModal')" class="flex-1 bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-semibold">Cancel</button>
+        <button id="confirmBookBtn" onclick="confirmRideBooking()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-semibold shadow-md">Book Ride</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, query, orderBy, serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+    // =========================================================================
+    // COLLEGE IT HANDOVER CONFIG (Only update these 2 lines)
+    // -------------------------------------------------------------------------
+    // 1. COLLEGE_AUTH_API_URL: Enter your Scholar Verify API endpoint URL.
+    //    Expected Request:  POST { scholarId, password }
+    //    Expected Response: { ok: true, scholarId, name, vehicle?, upi?, token? }
+    // 2. DEV_MOCK_LOGIN: Set to false before live launch or handover.
+    // =========================================================================
+    const COLLEGE_AUTH_API_URL = ""; // e.g. "https://erp.yourcollege.edu.in/api/verify-scholar"
+    const DEV_MOCK_LOGIN = true;
+
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBSCj8UQNPIL57sGSUWyncjc9CRu__pD54",
+      authDomain: "ride-buddy-93d27.firebaseapp.com",
+      projectId: "ride-buddy-93d27",
+      storageBucket: "ride-buddy-93d27.firebasestorage.app",
+      messagingSenderId: "324400224131",
+      appId: "1:324400224131:web:fec642cac9f8320493c8b6",
+      measurementId: "G-FHZSVDVKE8"
+    };
+    const TWO_HOURS = 2 * 60 * 60 * 1000;
+
+    const defaultProfile = {
+      loggedIn: false,
+      scholarId: '',
+      name: '',
+      vehicle: 'MP04 SC 4421',
+      upi: 'student@okaxis',
+      sessionToken: ''
+    };
+
+    let profile = Object.assign({}, defaultProfile, JSON.parse(localStorage.getItem('rb_profile') || '{}'));
+    let activeFilter = 'all';
+    let currentUpiHandle = '';
+    let currentPayAmount = 0;
+    let currentPayRecipient = '';
+    let ratingRideId = null;
+    let selectedStars = 5;
+    let bookingRideId = null;
+
+    let db = null;
+    let isLive = false;
+    let unsubRides = null;
+    let unsubChats = null;
+
+    let rides = JSON.parse(localStorage.getItem('rb_rides') || 'null') || [
+      { id: 'demo-1', owner: 'Aman Verma', ownerScholarId: '2023104', joinedBy: [], status: 'active', from: 'Main Gate', to: 'MP Nagar Zone 1', time: '17:15', vehicle: 'Bike', vehicleNo: 'MP04 XY 9812', seats: 1, fare: 25, helmet: true, girlsOnly: false, recurring: true, upi: 'aman@okicici', rating: 4.9, ratingCount: 14 },
+      { id: 'demo-2', owner: 'Priya Sharma', ownerScholarId: '2023219', joinedBy: [], status: 'active', from: 'Hostel Block A', to: 'DB City Mall', time: '18:00', vehicle: 'Bike', vehicleNo: 'MP04 KL 2210', seats: 1, fare: 30, helmet: true, girlsOnly: true, recurring: false, upi: 'priya@oksbi', rating: 5.0, ratingCount: 9 },
+      { id: 'demo-3', owner: 'Siddharth Rao', ownerScholarId: '2022088', joinedBy: [], status: 'active', from: 'Library', to: 'Rani Kamlapati Station', time: '19:30', vehicle: 'Car', vehicleNo: 'MP04 CA 7700', seats: 3, fare: 40, helmet: false, girlsOnly: false, recurring: false, upi: 'sid@ybl', rating: 4.8, ratingCount: 21 }
+    ];
+    let chats = JSON.parse(localStorage.getItem('rb_chats') || '[]');
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.innerText = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function isValidScholarId(id) {
+      return /^[A-Z0-9_-]{5,20}$/i.test((id || '').trim());
+    }
+
+    function getFirebaseConfig() {
+      if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) return EMBEDDED_FIREBASE_CONFIG;
+      return null;
+    }
+
+    function initFirebaseListeners() {
+      if (unsubRides) { unsubRides(); unsubRides = null; }
+      if (unsubChats) { unsubChats(); unsubChats = null; }
+
+      const cfg = getFirebaseConfig();
+      if (!cfg) {
+        db = null;
+        isLive = false;
+        renderRides();
+        return;
+      }
+
+      try {
+        const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+        db = getFirestore(app);
+        isLive = true;
+
+        const ridesQ = query(collection(db, 'rides'), orderBy('createdAt', 'desc'));
+        unsubRides = onSnapshot(ridesQ, (snap) => {
+          rides = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderRides();
+          renderChats();
+        }, (err) => {
+          console.error(err);
+          showToast('Unable to sync rides. Please check your connection.');
+        });
+
+        const chatsQ = query(collection(db, 'ride_chats'), orderBy('createdAt', 'desc'));
+        unsubChats = onSnapshot(chatsQ, (snap) => {
+          const now = Date.now();
+          chats = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(c => {
+              const createdMs = c.createdAtMs || (typeof c.createdAt === 'number' ? c.createdAt : now);
+              return (now - createdMs) < TWO_HOURS;
+            });
+          renderChats();
+        });
+      } catch (e) {
+        console.error(e);
+        isLive = false;
+        showToast('Could not initialize cloud sync.');
+      }
+    }
+
+    function syncLoginGate() {
+      const gate = document.getElementById('loginGate');
+      const verified = Boolean(profile.loggedIn && isValidScholarId(profile.scholarId) && profile.name);
+      gate.classList.toggle('hidden', verified);
+      document.getElementById('headerUser').innerText = verified
+        ? `${profile.name} • ${profile.scholarId}`
+        : 'College Login Required';
+    }
+
+    window.loginWithScholarId = async function () {
+      const scholarId = document.getElementById('loginScholarId').value.trim().toUpperCase();
+      const enteredName = (document.getElementById('loginStudentName')?.value || '').trim();
+      const password = document.getElementById('loginPassword').value;
+      const btn = document.getElementById('authSubmitBtn');
+
+      if (!isValidScholarId(scholarId)) {
+        return showToast('Please enter a valid Scholar ID (at least 5 characters).');
+      }
+      if (!password || password.length < 4) {
+        return showToast('Please enter your college portal password.');
+      }
+
+      if (!COLLEGE_AUTH_API_URL) {
+        if (DEV_MOCK_LOGIN) {
+          profile = {
+            loggedIn: true,
+            scholarId,
+            name: enteredName || `Demo Scholar (${scholarId})`,
+            vehicle: profile.vehicle || 'MP04 SC 4421',
+            upi: profile.upi || 'student@okaxis',
+            sessionToken: 'dev-mock-token'
+          };
+          localStorage.setItem('rb_profile', JSON.stringify(profile));
+          document.getElementById('loginPassword').value = '';
+          syncLoginGate();
+          renderRides();
+          showToast('Demo login active (DEV_MOCK_LOGIN).');
+          return;
+        }
+        return showToast('College Auth API is not linked yet (set COLLEGE_AUTH_API_URL).');
+      }
+
+      btn.disabled = true;
+      btn.innerText = 'Verifying...';
+
+      try {
+        const res = await fetch(COLLEGE_AUTH_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scholarId, password })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.message || 'Invalid Scholar ID or password.');
+        }
+
+        // Never store the password — only save the verified profile
+        profile = {
+          loggedIn: true,
+          scholarId: (data.scholarId || scholarId).toUpperCase(),
+          name: data.name || enteredName || scholarId,
+          vehicle: data.vehicle || profile.vehicle || '',
+          upi: data.upi || profile.upi || '',
+          sessionToken: data.token || ''
+        };
+        localStorage.setItem('rb_profile', JSON.stringify(profile));
+        document.getElementById('loginPassword').value = '';
+
+        // Optional: Sync non-sensitive profile to Firestore (without password)
+        if (isLive && db) {
+          await setDoc(doc(db, 'scholars', profile.scholarId), {
+            scholarId: profile.scholarId,
+            name: profile.name,
+            vehicle: profile.vehicle,
+            upi: profile.upi,
+            lastLoginAt: serverTimestamp()
+          }, { merge: true });
+        }
+
+        syncLoginGate();
+        renderRides();
+        showToast(`Welcome, ${profile.name}!`);
+      } catch (err) {
+        showToast(err.message || 'Login failed. Unable to connect to the college server.');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Sign In with College ID';
+      }
+    };
+
+    window.logoutScholar = function () {
+      if (!confirm('Are you sure you want to sign out?')) return;
+      profile.loggedIn = false;
+      profile.sessionToken = '';
+      localStorage.setItem('rb_profile', JSON.stringify(profile));
+      syncLoginGate();
+      showToast('Signed out successfully.');
+    };
+
+    window.copyText = function (text, msg) {
+      if (!text) return showToast('Nothing to copy.');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => showToast(msg));
+      } else {
+        showToast(msg);
+      }
+    };
+
+    window.setVal = (id, val) => { document.getElementById(id).value = val; };
+
+    window.openModal = function (id) {
+      if (id === 'authModal') {
+        document.getElementById('profScholarId').value = profile.scholarId;
+        document.getElementById('profName').value = profile.name;
+        document.getElementById('profVehicle').value = profile.vehicle;
+      }
+      document.getElementById(id).classList.remove('hidden');
+    };
+
+    window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+    window.saveProfile = async function () {
+      const nameField = document.getElementById('profName');
+      if (nameField && nameField.value.trim()) {
+        profile.name = nameField.value.trim();
+      }
+      profile.vehicle = (document.getElementById('profVehicle')?.value || profile.vehicle).trim().toUpperCase();
+      const upiField = document.getElementById('myUpi');
+      if (upiField && upiField.value) profile.upi = upiField.value.trim();
+      localStorage.setItem('rb_profile', JSON.stringify(profile));
+
+      if (isLive && db && profile.scholarId) {
+        await setDoc(doc(db, 'scholars', profile.scholarId), {
+          scholarId: profile.scholarId,
+          name: profile.name,
+          vehicle: profile.vehicle,
+          upi: profile.upi
+        }, { merge: true });
+      }
+      syncLoginGate();
+      renderRides();
+      renderChats();
+      closeModal('authModal');
+      showToast('Profile updated.');
+    };
+
+    window.switchTab = function (tab) {
+      ['find', 'post', 'chat', 'wallet'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('text-indigo-600', t === tab);
+        document.getElementById('nav-' + t).classList.toggle('text-slate-400', t !== tab);
+      });
+      if (tab === 'chat') renderChats();
+      if (tab === 'wallet') renderWallet();
+    };
+
+    window.toggleFilter = function (f) {
+      activeFilter = f;
+      document.querySelectorAll('.flt-btn').forEach(b => {
+        b.classList.remove('bg-indigo-600', 'text-white');
+        b.classList.add('bg-slate-100', 'text-slate-700');
+      });
+      const el = document.getElementById('flt-' + f);
+      el.classList.add('bg-indigo-600', 'text-white');
+      el.classList.remove('bg-slate-100', 'text-slate-700');
+      renderRides();
+    };
+
+    window.autoCalcFare = function () {
+      const v = document.getElementById('postVehicle').value;
+      document.getElementById('postFare').value = v === 'Car' ? 40 : 25;
+    };
+
+    function persistLocal() {
+      localStorage.setItem('rb_rides', JSON.stringify(rides));
+      localStorage.setItem('rb_chats', JSON.stringify(chats));
+    }
+
+    window.createRide = async function () {
+      if (!profile.loggedIn) return syncLoginGate();
+      const from = document.getElementById('postFrom').value.trim();
+      const to = document.getElementById('postTo').value.trim();
+      if (!from || !to) return showToast('Please enter both pickup and drop points.');
+
+      const ridePayload = {
+        owner: profile.name,
+        ownerScholarId: profile.scholarId,
+        joinedBy: [],
+        status: 'active',
+        from, to,
+        time: document.getElementById('postTime').value,
+        vehicle: document.getElementById('postVehicle').value,
+        vehicleNo: profile.vehicle,
+        seats: parseInt(document.getElementById('postSeats').value) || 1,
+        fare: parseInt(document.getElementById('postFare').value) || 25,
+        helmet: document.getElementById('postHelmet').checked,
+        girlsOnly: document.getElementById('postGirls').checked,
+        recurring: document.getElementById('postRecurring').checked,
+        upi: profile.upi,
+        rating: 5.0,
+        ratingCount: 1,
+        createdAt: Date.now()
+      };
+
+      if (isLive && db) {
+        await addDoc(collection(db, 'rides'), ridePayload);
+      } else {
+        rides.unshift({ id: 'local-' + Date.now(), ...ridePayload });
+        persistLocal();
+        renderRides();
+      }
+
+      document.getElementById('postFrom').value = '';
+      document.getElementById('postTo').value = '';
+      switchTab('find');
+      showToast('Ride published.');
+    };
+
+    window.cancelPostedRide = async function (rideId) {
+      if (!confirm('Cancel this ride as the rider?')) return;
+      if (isLive && db) {
+        await updateDoc(doc(db, 'rides', rideId), { status: 'cancelled_by_rider', joinedBy: [], bookings: [] });
+        const chatSnap = await getDoc(doc(db, 'ride_chats', rideId));
+        if (chatSnap.exists()) await deleteDoc(doc(db, 'ride_chats', rideId));
+      } else {
+        const r = rides.find(x => x.id === rideId);
+        if (r) { r.status = 'cancelled_by_rider'; r.joinedBy = []; r.bookings = []; }
+        chats = chats.filter(c => c.rideId !== rideId);
+        persistLocal();
+        renderRides();
+        renderChats();
+      }
+      showToast('Ride cancelled.');
+    };
+
+    window.deleteRide = async function (rideId) {
+      if (!confirm('Permanently delete this ride?')) return;
+      if (isLive && db) {
+        await deleteDoc(doc(db, 'rides', rideId));
+        try { await deleteDoc(doc(db, 'ride_chats', rideId)); } catch (_) {}
+      } else {
+        rides = rides.filter(r => r.id !== rideId);
+        chats = chats.filter(c => c.rideId !== rideId);
+        persistLocal();
+        renderRides();
+        renderChats();
+      }
+      showToast('Ride deleted.');
+    };
+
+    function getBookedSeatsCount(r) {
+      const bookings = r.bookings || [];
+      if (bookings.length) {
+        return bookings.reduce((sum, b) => sum + (parseInt(b.seats) || 1), 0);
+      }
+      return (r.joinedBy || []).length;
+    }
+
+    window.openBookingModal = function (rideId) {
+      if (!profile.loggedIn) return syncLoginGate();
+      const r = rides.find(x => x.id === rideId);
+      if (!r || r.status !== 'active') return showToast('This ride is no longer active.');
+      if (r.ownerScholarId === profile.scholarId) return showToast('You cannot book your own ride.');
+
+      const totalSeats = parseInt(r.seats) || 1;
+      const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
+      if (seatsLeft <= 0) return showToast('Sorry, all seats for this ride are full.');
+
+      bookingRideId = rideId;
+      document.getElementById('bookingSummary').innerHTML = `
+        <p class="font-bold text-slate-900">${r.owner} <span class="font-mono text-[10px] text-indigo-700">(${r.ownerScholarId})</span></p>
+        <p class="text-slate-600">${r.vehicle} • ${r.vehicleNo} • ★ ${r.rating || '5.0'}</p>
+        <p class="text-slate-700 pt-1"><strong>Route:</strong> ${r.from} → ${r.to}</p>
+        <p class="text-slate-500"><strong>Time:</strong> ${r.time} • <strong>${seatsLeft}</strong> seat(s) available • <strong>₹${r.fare}</strong>/seat</p>
+      `;
+
+      const sel = document.getElementById('bookingSeatsCount');
+      sel.innerHTML = Array.from({ length: seatsLeft }, (_, i) => `<option value="${i + 1}">${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('');
+      updateBookingTotal();
+      openModal('bookingModal');
+    };
+
+    window.updateBookingTotal = function () {
+      const r = rides.find(x => x.id === bookingRideId);
+      if (!r) return;
+      const count = parseInt(document.getElementById('bookingSeatsCount').value) || 1;
+      const total = count * (parseInt(r.fare) || 0);
+      document.getElementById('bookingTotalPrice').innerText = `₹${total}`;
+    };
+
+    window.confirmRideBooking = async function () {
+      if (!profile.loggedIn) return syncLoginGate();
+      const r = rides.find(x => x.id === bookingRideId);
+      if (!r || r.status !== 'active') return showToast('This ride is no longer active.');
+
+      const totalSeats = parseInt(r.seats) || 1;
+      const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
+      const bookedSeats = Math.min(seatsLeft, parseInt(document.getElementById('bookingSeatsCount').value) || 1);
+      if (bookedSeats <= 0) return showToast('Sorry, all seats for this ride are full.');
+
+      const payMode = document.getElementById('bookingPayMode').value;
+      const bookingCode = `RB-${Math.floor(1000 + Math.random() * 9000)}`;
+      const nextJoined = Array.from(new Set([...(r.joinedBy || []), profile.scholarId]));
+      const nextBookings = [
+        ...(r.bookings || []),
+        {
+          scholarId: profile.scholarId,
+          name: profile.name,
+          seats: bookedSeats,
+          payMode,
+          bookingCode,
+          bookedAt: Date.now()
+        }
+      ];
+
+      if (isLive && db) {
+        await updateDoc(doc(db, 'rides', r.id), { joinedBy: nextJoined, bookings: nextBookings });
+        const chatRef = doc(db, 'ride_chats', r.id);
+        const existing = await getDoc(chatRef);
+        if (!existing.exists()) {
+          await setDoc(chatRef, {
+            rideId: r.id,
+            ownerScholarId: r.ownerScholarId,
+            title: `${r.owner} (${r.ownerScholarId}) • ${r.from} → ${r.to}`,
+            createdAt: Date.now(),
+            createdAtMs: Date.now(),
+            messages: [{ sender: 'System', text: `Booked ${bookedSeats} seat(s) by ${profile.name} (${profile.scholarId}) • Code ${bookingCode}. Auto-deletes in 2 hrs.` }]
+          });
+        }
+      } else {
+        r.joinedBy = nextJoined;
+        r.bookings = nextBookings;
+        if (!chats.find(c => c.rideId === r.id)) {
+          chats.unshift({
+            id: 'chat-' + r.id,
+            rideId: r.id,
+            ownerScholarId: r.ownerScholarId,
+            title: `${r.owner} (${r.ownerScholarId}) • ${r.from} → ${r.to}`,
+            createdAtMs: Date.now(),
+            messages: [{ sender: 'System', text: `Booked ${bookedSeats} seat(s) by ${profile.name} (${profile.scholarId}) • Code ${bookingCode}. Auto-deletes in 2 hrs.` }]
+          });
+        }
+        persistLocal();
+        renderRides();
+      }
+
+      closeModal('bookingModal');
+      switchTab('chat');
+      showToast(`Ride booked! OTP/Code: ${bookingCode}`);
+    };
+
+    window.joinRide = openBookingModal;
+
+    window.cancelJoinedRide = async function (rideId) {
+      if (!confirm('Leave this ride?')) return;
+      const r = rides.find(x => x.id === rideId);
+      if (isLive && db) {
+        const nextJoined = (r?.joinedBy || []).filter(id => id !== profile.scholarId);
+        const nextBookings = (r?.bookings || []).filter(b => b.scholarId !== profile.scholarId);
+        await updateDoc(doc(db, 'rides', rideId), { joinedBy: nextJoined, bookings: nextBookings });
+        if (nextJoined.length === 0) {
+          try { await deleteDoc(doc(db, 'ride_chats', rideId)); } catch (_) {}
+        }
+      } else {
+        if (r) {
+          r.joinedBy = (r.joinedBy || []).filter(id => id !== profile.scholarId);
+          r.bookings = (r.bookings || []).filter(b => b.scholarId !== profile.scholarId);
+        }
+        chats = chats.filter(c => c.rideId !== rideId);
+        persistLocal();
+        renderRides();
+        renderChats();
+      }
+      showToast('You left the ride.');
+    };
+
+    window.openRatingModal = function (rideId) {
+      const r = rides.find(x => x.id === rideId);
+      if (!r) return;
+      ratingRideId = rideId;
+      selectedStars = 5;
+      document.getElementById('ratingTarget').innerText = `Rate ${r.owner} (${r.ownerScholarId})`;
+      selectStar(5);
+      openModal('ratingModal');
+    };
+
+    window.selectStar = function (n) {
+      selectedStars = n;
+      document.querySelectorAll('#starRow .star-btn').forEach((btn, idx) => {
+        btn.classList.toggle('text-amber-400', idx < n);
+        btn.classList.toggle('text-slate-300', idx >= n);
+      });
+    };
+
+    window.submitRating = async function () {
+      const r = rides.find(x => x.id === ratingRideId);
+      if (!r) return;
+      const prevCount = r.ratingCount || 1;
+      const prevAvg = parseFloat(r.rating) || 5.0;
+      const nextCount = prevCount + 1;
+      const nextRating = Number((((prevAvg * prevCount) + selectedStars) / nextCount).toFixed(1));
+      if (isLive && db) {
+        await updateDoc(doc(db, 'rides', ratingRideId), { rating: nextRating, ratingCount: nextCount });
+      } else {
+        r.rating = nextRating;
+        r.ratingCount = nextCount;
+        persistLocal();
+        renderRides();
+      }
+      document.getElementById('ratingNote').value = '';
+      closeModal('ratingModal');
+      showToast(`Rated ${selectedStars} stars.`);
+    };
+
+    window.selectPayMethod = function (method) {
+      ['upi', 'card', 'netbanking', 'wallet'].forEach(m => {
+        document.getElementById('payPanel-' + m).classList.toggle('hidden', m !== method);
+        const btn = document.getElementById('payTab-' + m);
+        btn.className = m === method
+          ? 'pay-tab bg-white text-indigo-700 py-1.5 rounded-lg shadow-sm'
+          : 'pay-tab text-slate-600 py-1.5 rounded-lg';
+      });
+    };
+
+    window.openUpi = function (upi, amount, name) {
+      currentUpiHandle = upi;
+      currentPayAmount = amount;
+      currentPayRecipient = name;
+
+      const params = `pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(name)}&am=${amount}&cu=INR&tn=RideBuddyFuelSplit`;
+      document.getElementById('upiInfo').innerText = `Pay ₹${amount} to ${name}`;
+      document.getElementById('upiHandleText').innerText = upi;
+      document.getElementById('upiQrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('upi://pay?' + params)}`;
+      document.getElementById('upiDeepLink').href = `upi://pay?${params}`;
+      document.getElementById('gpayDeepLink').href = `tez://upi/pay?${params}`;
+      document.getElementById('phonepeDeepLink').href = `phonepe://pay?${params}`;
+      document.getElementById('paytmDeepLink').href = `paytmmp://pay?${params}`;
+
+      selectPayMethod('upi');
+      openModal('upiModal');
+    };
+
+    window.submitCardPayment = function () {
+      const digits = (document.getElementById('cardNumber').value || '').replace(/\D/g, '');
+      const expiry = (document.getElementById('cardExpiry').value || '').trim();
+      const cvv = (document.getElementById('cardCvv').value || '').trim();
+      if (digits.length < 12) return showToast('Please enter a valid card number.');
+      if (!/^\d{2}\/\d{2}$/.test(expiry)) return showToast('Please enter expiry in MM/YY format.');
+      if (cvv.length < 3) return showToast('Please enter a valid CVV.');
+      document.getElementById('cardNumber').value = '';
+      document.getElementById('cardCvv').value = '';
+      confirmPayment(`Card (•••• ${digits.slice(-4)})`);
+    };
+
+    window.confirmPayment = function (methodLabel) {
+      closeModal('upiModal');
+      showToast(`₹${currentPayAmount} payment recorded via ${methodLabel} for ${currentPayRecipient}.`);
+    };
+
+    window.sosShare = function (rideId) {
+      const r = rides.find(x => x.id === rideId);
+      const msg = `Ride Buddy Safety Share:
+Rider: ${r.owner} (${r.ownerScholarId}) • ${r.vehicleNo}
+Route: ${r.from} to ${r.to}
+Time: ${r.time}
+Split: ₹${r.fare}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    };
+
+    window.sendMsg = async function (rideId, text) {
+      if (!profile.loggedIn) return syncLoginGate();
+      const cleanText = (text || '').trim().slice(0, 300);
+      if (!cleanText) return;
+      const inputEl = document.getElementById(`msg-${rideId}`);
+      if (inputEl) inputEl.value = '';
+      const entry = { sender: `${profile.name} (${profile.scholarId})`, text: cleanText };
+      if (isLive && db) {
+        const ref = doc(db, 'ride_chats', rideId);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const msgs = snap.data().messages || [];
+          msgs.push(entry);
+          await updateDoc(ref, { messages: msgs });
+        }
+      } else {
+        const c = chats.find(x => x.rideId === rideId);
+        if (c) { c.messages.push(entry); persistLocal(); renderChats(); }
+      }
+    };
+
+    function renderWallet() {
+      const earned = rides
+        .filter(r => profile.scholarId && r.ownerScholarId === profile.scholarId && r.status === 'active')
+        .reduce((sum, r) => sum + ((parseInt(r.fare) || 0) * getBookedSeatsCount(r)), 0);
+      const spent = rides
+        .filter(r => profile.scholarId && (r.joinedBy || []).includes(profile.scholarId) && r.status === 'active')
+        .reduce((sum, r) => sum + (parseInt(r.fare) || 0), 0);
+      const totalEl = document.getElementById('totalEarnings');
+      const brEl = document.getElementById('walletBreakdown');
+      if (totalEl) totalEl.innerText = `₹${earned}`;
+      if (brEl) brEl.innerText = `Earned: ₹${earned} • Fuel Split Joined: ₹${spent} • Zero commission`;
+    }
+
+    function renderRides() {
+      const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
+      const filtered = rides.filter(r => {
+        const matchQ = (r.from || '').toLowerCase().includes(q) || (r.to || '').toLowerCase().includes(q) || (r.owner || '').toLowerCase().includes(q) || (r.ownerScholarId || '').toLowerCase().includes(q);
+        if (!matchQ) return false;
+        if (activeFilter === 'girls') return r.girlsOnly;
+        if (activeFilter === 'helmet') return r.helmet;
+        if (activeFilter === 'bike') return r.vehicle === 'Bike';
+        if (activeFilter === 'car') return r.vehicle === 'Car';
+        return true;
+      });
+
+      document.getElementById('ridesList').innerHTML = filtered.map(r => {
+        const isCancelled = r.status === 'cancelled_by_rider';
+        const isMine = profile.scholarId && r.ownerScholarId === profile.scholarId;
+        const isJoined = (r.joinedBy || []).includes(profile.scholarId);
+        const totalSeats = parseInt(r.seats) || 1;
+        const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
+        const myBooking = (r.bookings || []).find(b => b.scholarId === profile.scholarId);
+        const isFull = seatsLeft === 0;
+
+        return `
+        <div class="bg-white border ${isCancelled ? 'border-red-200 opacity-80' : 'border-slate-200'} rounded-2xl p-4 shadow-sm space-y-2.5">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h3 class="font-bold text-sm">${r.owner}</h3>
+                <span class="text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded font-mono font-semibold">${r.ownerScholarId || 'VERIFIED'}</span>
+                <button onclick="openRatingModal('${r.id}')" class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-semibold">★ ${r.rating || '5.0'}</button>
+              </div>
+              <p class="text-[11px] text-slate-500">${r.vehicle} • ${r.vehicleNo}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-extrabold text-emerald-600 text-base">₹${r.fare}</p>
+              <p class="text-[10px] text-slate-400">per seat</p>
+            </div>
+          </div>
+
+          ${isCancelled ? '<div class="text-[11px] bg-red-50 text-red-700 font-semibold px-2.5 py-1 rounded-lg">Cancelled by Rider</div>' : myBooking ? `<div class="text-[11px] bg-emerald-50 text-emerald-800 font-semibold px-2.5 py-1 rounded-lg flex justify-between"><span>Booked (${myBooking.seats} seat)</span><span class="font-mono">${myBooking.bookingCode}</span></div>` : ''}
+
+          <div class="text-xs space-y-1 bg-slate-50 p-2.5 rounded-xl">
+            <p><span class="text-indigo-600 font-bold">●</span> ${r.from}</p>
+            <p><span class="text-emerald-600 font-bold">●</span> ${r.to}</p>
+            <p class="text-slate-500 pt-1">🕒 ${r.time} • ${seatsLeft} / ${totalSeats} seat(s) left</p>
+          </div>
+
+          <div class="flex gap-1.5 flex-wrap">
+            ${r.helmet ? '<span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full">Extra Helmet</span>' : ''}
+            ${r.girlsOnly ? '<span class="text-[10px] bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">Girls Only</span>' : ''}
+            ${r.recurring ? '<span class="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">Daily Buddy</span>' : ''}
+          </div>
+
+          ${isMine ? `
+            <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-2.5 text-xs space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-indigo-900">Booked Buddies</span>
+                <span class="text-[10px] font-semibold text-indigo-700">${(r.bookings || []).length} booking(s)</span>
+              </div>
+              ${(r.bookings && r.bookings.length)
+                ? r.bookings.map(b => `
+                    <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-1.5 border border-indigo-100/80">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-slate-900 truncate">${b.name || b.scholarId} <span class="font-mono text-[10px] text-indigo-700">(${b.scholarId})</span></p>
+                        <p class="text-[10px] text-slate-500">${b.seats || 1} seat(s) • ${b.payMode || 'Fuel Split'}</p>
+                      </div>
+                      <span class="font-mono text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-semibold shrink-0">${b.bookingCode || 'BOOKED'}</span>
+                    </div>
+                  `).join('')
+                : `<p class="text-[11px] text-slate-500">No bookings yet.</p>`
+              }
+            </div>
+          ` : ''}
+
+          <div class="flex gap-1.5 pt-1 flex-wrap">
+            ${isMine
+              ? `${!isCancelled ? `<button onclick="switchTab('chat')" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-xs font-semibold">Open Chat (${(r.bookings || []).length})</button>
+                 <button onclick="cancelPostedRide('${r.id}')" class="flex-1 bg-amber-50 text-amber-800 py-2 rounded-xl text-xs font-semibold">Cancel Ride</button>` : ''}
+                 <button onclick="deleteRide('${r.id}')" class="flex-1 bg-red-50 text-red-600 py-2 rounded-xl text-xs font-semibold">Delete</button>`
+              : isCancelled
+                ? `<button disabled class="flex-1 bg-slate-100 text-slate-400 py-2 rounded-xl text-xs font-semibold cursor-not-allowed">Unavailable</button>`
+                : isJoined
+                  ? `<button onclick="switchTab('chat')" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-xs font-semibold">Open Chat</button>
+                     <button onclick="openUpi('${r.upi}', ${r.fare}, '${r.owner}')" class="px-3 bg-emerald-50 text-emerald-700 py-2 rounded-xl text-xs font-semibold">Pay Online</button>
+                     <button onclick="cancelJoinedRide('${r.id}')" class="px-3 bg-red-50 text-red-600 py-2 rounded-xl text-xs font-semibold">Cancel</button>`
+                  : isFull
+                    ? `<button disabled class="flex-1 bg-slate-100 text-slate-400 py-2 rounded-xl text-xs font-semibold cursor-not-allowed">Seat Full</button>`
+                    : `<button onclick="joinRide('${r.id}')" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-xs font-semibold">Join & Chat</button>
+                     <button onclick="openUpi('${r.upi}', ${r.fare}, '${r.owner}')" class="px-3 bg-emerald-50 text-emerald-700 py-2 rounded-xl text-xs font-semibold">Pay Online</button>
+                     <button onclick="sosShare('${r.id}')" class="px-3 bg-amber-50 text-amber-700 py-2 rounded-xl text-xs font-semibold">SOS</button>`
+            }
+          </div>
+        </div>
+        `;
+      }).join('') || `<p class="text-center text-xs text-slate-400 py-8">No rides match your search.</p>`;
+      renderWallet();
+      lucide.createIcons();
+    }
+
+    function renderChats() {
+      const now = Date.now();
+      const myId = (profile.scholarId || '').trim().toUpperCase();
+      const activeChats = chats.filter(c => {
+        const createdMs = c.createdAtMs || (typeof c.createdAt === 'number' ? c.createdAt : now);
+        if (now - createdMs >= TWO_HOURS) return false;
+        const ride = rides.find(r => r.id === c.rideId);
+        const ownerId = (c.ownerScholarId || ride?.ownerScholarId || '').trim().toUpperCase();
+        const joinedIds = (ride?.joinedBy || []).map(id => String(id).trim().toUpperCase());
+        const isOwner = Boolean(myId && ownerId === myId);
+        const isBuddy = Boolean(myId && joinedIds.includes(myId));
+        return isOwner || isBuddy;
+      });
+
+      const box = document.getElementById('chatContainer');
+      if (!activeChats.length) {
+        box.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">No active chats yet.</p>`;
+        return;
+      }
+
+      box.innerHTML = activeChats.map(c => {
+        const isOwner = c.ownerScholarId === profile.scholarId;
+        const minsLeft = Math.max(0, Math.floor((TWO_HOURS - (now - (c.createdAtMs || now))) / 60000));
+        return `
+        <div class="border rounded-2xl p-3 space-y-2 bg-slate-50">
+          <div class="flex justify-between items-center gap-2">
+            <h4 class="font-bold text-xs truncate">${c.title}</h4>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-[10px] text-amber-700 font-semibold">${minsLeft}m left</span>
+              <button onclick="${isOwner ? `cancelPostedRide('${c.rideId}')` : `cancelJoinedRide('${c.rideId}')`}" class="text-[10px] bg-red-50 text-red-600 px-2 py-0.5 rounded font-semibold">Cancel Ride</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-2 space-y-1.5 max-h-40 overflow-y-auto text-xs">
+            ${(c.messages || []).map(m => `<p><span class="font-bold">${m.sender}:</span> ${m.text}</p>`).join('')}
+          </div>
+          <div class="flex gap-1 overflow-x-auto no-scrollbar">
+            <button onclick="sendMsg('${c.rideId}', 'Reached the gate')" class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full whitespace-nowrap">At the gate</button>
+            <button onclick="sendMsg('${c.rideId}', '5 minutes late')" class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full whitespace-nowrap">5 min late</button>
+            <button onclick="sendMsg('${c.rideId}', 'Please bring the extra helmet')" class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full whitespace-nowrap">Bring helmet</button>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="msg-${c.rideId}" type="text" onkeydown="if(event.key==='Enter') sendMsg('${c.rideId}', this.value)" placeholder="Type a message..." class="flex-1 px-3 py-1.5 bg-white border rounded-xl text-xs" />
+            <button onclick="sendMsg('${c.rideId}', document.getElementById('msg-${c.rideId}').value)" class="bg-indigo-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Send</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('myUpi').value = profile.upi;
+    syncLoginGate();
+    initFirebaseListeners();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
