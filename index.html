@@ -95,6 +95,7 @@
         <button onclick="toggleFilter('car')" id="flt-car" class="flt-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">Car</button>
       </div>
 
+      <div id="incomingRequestsPanel" class="hidden space-y-2"></div>
       <div id="ridesList" class="space-y-3"></div>
     </section>
 
@@ -150,6 +151,10 @@
         </div>
 
         <div class="flex flex-col gap-2 pt-1">
+          <label class="flex items-center gap-2 text-xs font-semibold text-indigo-900 bg-indigo-50/80 border border-indigo-200 p-2.5 rounded-xl">
+            <input id="postRequireApproval" type="checkbox" checked class="w-4 h-4 accent-indigo-600" />
+            <span>Manual Request Approval (Review & accept multiple requests)</span>
+          </label>
           <label class="flex items-center gap-2 text-xs font-medium"><input id="postHelmet" type="checkbox" checked class="w-4 h-4 accent-indigo-600" /> Extra Helmet Available</label>
           <label class="flex items-center gap-2 text-xs font-medium"><input id="postGirls" type="checkbox" class="w-4 h-4 accent-pink-600" /> Girls-Only Ride</label>
           <label class="flex items-center gap-2 text-xs font-medium"><input id="postRecurring" type="checkbox" class="w-4 h-4 accent-indigo-600" /> Daily Recurring Buddy Ride</label>
@@ -310,13 +315,13 @@
     </div>
   </div>
 
-  <!-- Ride Booking Confirmation Modal (Rapido/Uber style) -->
+  <!-- Ride Booking Request / Confirmation Modal -->
   <div id="bookingModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5">
       <div class="flex justify-between items-start gap-2">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">Instant Booking</span>
-          <h3 class="font-bold text-base mt-1">Confirm Your Ride</h3>
+          <span id="bookingBadge" class="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">Booking Request</span>
+          <h3 id="bookingTitle" class="font-bold text-base mt-1">Request Your Ride</h3>
         </div>
         <button onclick="closeModal('bookingModal')"><i data-lucide="x" class="w-5 h-5 text-slate-400"></i></button>
       </div>
@@ -324,14 +329,14 @@
       <div id="bookingSummary" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1.5"></div>
 
       <div>
-        <label class="text-[11px] font-semibold text-slate-600">Seats to Book</label>
+        <label class="text-[11px] font-semibold text-slate-600">Seats to Request</label>
         <select id="bookingSeatsCount" onchange="updateBookingTotal()" class="w-full mt-1 p-2.5 border rounded-xl text-sm bg-white font-semibold"></select>
       </div>
 
       <div>
         <label class="text-[11px] font-semibold text-slate-600">Settlement Mode</label>
         <select id="bookingPayMode" class="w-full mt-1 p-2.5 border rounded-xl text-sm bg-white">
-          <option value="UPI / Online">UPI / Online (after booking)</option>
+          <option value="UPI / Online">UPI / Online (after acceptance)</option>
           <option value="Cash Split">Cash Fuel Split</option>
         </select>
       </div>
@@ -343,7 +348,7 @@
 
       <div class="flex gap-2 pt-1">
         <button onclick="closeModal('bookingModal')" class="flex-1 bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-semibold">Cancel</button>
-        <button id="confirmBookBtn" onclick="confirmRideBooking()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-semibold shadow-md">Book Ride</button>
+        <button id="confirmBookBtn" onclick="confirmRideBooking()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-semibold shadow-md">Send Request</button>
       </div>
     </div>
   </div>
@@ -355,15 +360,7 @@
       onSnapshot, query, orderBy, serverTimestamp
     } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-    // =========================================================================
-    // COLLEGE IT HANDOVER CONFIG (Only update these 2 lines)
-    // -------------------------------------------------------------------------
-    // 1. COLLEGE_AUTH_API_URL: Enter your Scholar Verify API endpoint URL.
-    //    Expected Request:  POST { scholarId, password }
-    //    Expected Response: { ok: true, scholarId, name, vehicle?, upi?, token? }
-    // 2. DEV_MOCK_LOGIN: Set to false before live launch or handover.
-    // =========================================================================
-    const COLLEGE_AUTH_API_URL = ""; // e.g. "https://erp.yourcollege.edu.in/api/verify-scholar"
+    const COLLEGE_AUTH_API_URL = "";
     const DEV_MOCK_LOGIN = true;
 
     const EMBEDDED_FIREBASE_CONFIG = {
@@ -401,9 +398,9 @@
     let unsubChats = null;
 
     let rides = JSON.parse(localStorage.getItem('rb_rides') || 'null') || [
-      { id: 'demo-1', owner: 'Aman Verma', ownerScholarId: '2023104', joinedBy: [], status: 'active', from: 'Main Gate', to: 'MP Nagar Zone 1', time: '17:15', vehicle: 'Bike', vehicleNo: 'MP04 XY 9812', seats: 1, fare: 25, helmet: true, girlsOnly: false, recurring: true, upi: 'aman@okicici', rating: 4.9, ratingCount: 14 },
-      { id: 'demo-2', owner: 'Priya Sharma', ownerScholarId: '2023219', joinedBy: [], status: 'active', from: 'Hostel Block A', to: 'DB City Mall', time: '18:00', vehicle: 'Bike', vehicleNo: 'MP04 KL 2210', seats: 1, fare: 30, helmet: true, girlsOnly: true, recurring: false, upi: 'priya@oksbi', rating: 5.0, ratingCount: 9 },
-      { id: 'demo-3', owner: 'Siddharth Rao', ownerScholarId: '2022088', joinedBy: [], status: 'active', from: 'Library', to: 'Rani Kamlapati Station', time: '19:30', vehicle: 'Car', vehicleNo: 'MP04 CA 7700', seats: 3, fare: 40, helmet: false, girlsOnly: false, recurring: false, upi: 'sid@ybl', rating: 4.8, ratingCount: 21 }
+      { id: 'demo-1', owner: 'Aman Verma', ownerScholarId: '2023104', joinedBy: [], bookings: [], requests: [], requireApproval: true, status: 'active', from: 'Main Gate', to: 'MP Nagar Zone 1', time: '17:15', vehicle: 'Bike', vehicleNo: 'MP04 XY 9812', seats: 1, fare: 25, helmet: true, girlsOnly: false, recurring: true, upi: 'aman@okicici', rating: 4.9, ratingCount: 14 },
+      { id: 'demo-2', owner: 'Priya Sharma', ownerScholarId: '2023219', joinedBy: [], bookings: [], requests: [], requireApproval: true, status: 'active', from: 'Hostel Block A', to: 'DB City Mall', time: '18:00', vehicle: 'Bike', vehicleNo: 'MP04 KL 2210', seats: 1, fare: 30, helmet: true, girlsOnly: true, recurring: false, upi: 'priya@oksbi', rating: 5.0, ratingCount: 9 },
+      { id: 'demo-3', owner: 'Siddharth Rao', ownerScholarId: '2022088', joinedBy: [], bookings: [], requests: [], requireApproval: true, status: 'active', from: 'Library', to: 'Rani Kamlapati Station', time: '19:30', vehicle: 'Car', vehicleNo: 'MP04 CA 7700', seats: 3, fare: 40, helmet: false, girlsOnly: false, recurring: false, upi: 'sid@ybl', rating: 4.8, ratingCount: 21 }
     ];
     let chats = JSON.parse(localStorage.getItem('rb_chats') || '[]');
 
@@ -417,6 +414,10 @@
 
     function isValidScholarId(id) {
       return /^[A-Z0-9_-]{5,20}$/i.test((id || '').trim());
+    }
+
+    function normId(id) {
+      return String(id || '').trim().toUpperCase();
     }
 
     function getFirebaseConfig() {
@@ -526,7 +527,6 @@
           throw new Error(data.message || 'Invalid Scholar ID or password.');
         }
 
-        // Never store the password — only save the verified profile
         profile = {
           loggedIn: true,
           scholarId: (data.scholarId || scholarId).toUpperCase(),
@@ -538,7 +538,6 @@
         localStorage.setItem('rb_profile', JSON.stringify(profile));
         document.getElementById('loginPassword').value = '';
 
-        // Optional: Sync non-sensitive profile to Firestore (without password)
         if (isLive && db) {
           await setDoc(doc(db, 'scholars', profile.scholarId), {
             scholarId: profile.scholarId,
@@ -654,10 +653,15 @@
       const to = document.getElementById('postTo').value.trim();
       if (!from || !to) return showToast('Please enter both pickup and drop points.');
 
+      const requireApproval = Boolean(document.getElementById('postRequireApproval')?.checked);
+
       const ridePayload = {
         owner: profile.name,
         ownerScholarId: profile.scholarId,
         joinedBy: [],
+        bookings: [],
+        requests: [],
+        requireApproval,
         status: 'active',
         from, to,
         time: document.getElementById('postTime').value,
@@ -685,18 +689,18 @@
       document.getElementById('postFrom').value = '';
       document.getElementById('postTo').value = '';
       switchTab('find');
-      showToast('Ride published.');
+      showToast(requireApproval ? 'Ride published with manual request approval.' : 'Ride published (instant book).');
     };
 
     window.cancelPostedRide = async function (rideId) {
       if (!confirm('Cancel this ride as the rider?')) return;
       if (isLive && db) {
-        await updateDoc(doc(db, 'rides', rideId), { status: 'cancelled_by_rider', joinedBy: [], bookings: [] });
+        await updateDoc(doc(db, 'rides', rideId), { status: 'cancelled_by_rider', joinedBy: [], bookings: [], requests: [] });
         const chatSnap = await getDoc(doc(db, 'ride_chats', rideId));
         if (chatSnap.exists()) await deleteDoc(doc(db, 'ride_chats', rideId));
       } else {
         const r = rides.find(x => x.id === rideId);
-        if (r) { r.status = 'cancelled_by_rider'; r.joinedBy = []; r.bookings = []; }
+        if (r) { r.status = 'cancelled_by_rider'; r.joinedBy = []; r.bookings = []; r.requests = []; }
         chats = chats.filter(c => c.rideId !== rideId);
         persistLocal();
         renderRides();
@@ -728,6 +732,42 @@
       return (r.joinedBy || []).length;
     }
 
+    async function ensureRideChat(r, systemNote) {
+      if (isLive && db) {
+        const chatRef = doc(db, 'ride_chats', r.id);
+        const existing = await getDoc(chatRef);
+        if (!existing.exists()) {
+          await setDoc(chatRef, {
+            rideId: r.id,
+            ownerScholarId: r.ownerScholarId,
+            title: `${r.owner} (${r.ownerScholarId}) • ${r.from} → ${r.to}`,
+            createdAt: Date.now(),
+            createdAtMs: Date.now(),
+            messages: [{ sender: 'System', text: systemNote }]
+          });
+        } else {
+          const msgs = existing.data().messages || [];
+          msgs.push({ sender: 'System', text: systemNote });
+          await updateDoc(chatRef, { messages: msgs });
+        }
+      } else {
+        let existing = chats.find(c => c.rideId === r.id);
+        if (!existing) {
+          existing = {
+            id: 'chat-' + r.id,
+            rideId: r.id,
+            ownerScholarId: r.ownerScholarId,
+            title: `${r.owner} (${r.ownerScholarId}) • ${r.from} → ${r.to}`,
+            createdAtMs: Date.now(),
+            messages: []
+          };
+          chats.unshift(existing);
+        }
+        existing.messages.push({ sender: 'System', text: systemNote });
+        persistLocal();
+      }
+    }
+
     window.openBookingModal = function (rideId) {
       if (!profile.loggedIn) return syncLoginGate();
       const r = rides.find(x => x.id === rideId);
@@ -738,12 +778,19 @@
       const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
       if (seatsLeft <= 0) return showToast('Sorry, all seats for this ride are full.');
 
+      const needsApproval = r.requireApproval !== false;
       bookingRideId = rideId;
+
+      document.getElementById('bookingBadge').innerText = needsApproval ? 'Approval Required' : 'Instant Booking';
+      document.getElementById('bookingTitle').innerText = needsApproval ? 'Request Seat Approval' : 'Confirm Your Ride';
+      document.getElementById('confirmBookBtn').innerText = needsApproval ? 'Send Request' : 'Book Ride';
+
       document.getElementById('bookingSummary').innerHTML = `
         <p class="font-bold text-slate-900">${r.owner} <span class="font-mono text-[10px] text-indigo-700">(${r.ownerScholarId})</span></p>
         <p class="text-slate-600">${r.vehicle} • ${r.vehicleNo} • ★ ${r.rating || '5.0'}</p>
         <p class="text-slate-700 pt-1"><strong>Route:</strong> ${r.from} → ${r.to}</p>
-        <p class="text-slate-500"><strong>Time:</strong> ${r.time} • <strong>${seatsLeft}</strong> seat(s) available • <strong>₹${r.fare}</strong>/seat</p>
+        <p class="text-slate-500"><strong>Time:</strong> ${r.time} • <strong>${seatsLeft}</strong> seat(s) left • <strong>₹${r.fare}</strong>/seat</p>
+        ${needsApproval ? '<p class="text-[11px] text-amber-700 font-medium pt-1">Rider will review and accept/reject your request.</p>' : ''}
       `;
 
       const sel = document.getElementById('bookingSeatsCount');
@@ -767,58 +814,140 @@
 
       const totalSeats = parseInt(r.seats) || 1;
       const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
-      const bookedSeats = Math.min(seatsLeft, parseInt(document.getElementById('bookingSeatsCount').value) || 1);
-      if (bookedSeats <= 0) return showToast('Sorry, all seats for this ride are full.');
+      const requestedSeats = Math.min(seatsLeft, parseInt(document.getElementById('bookingSeatsCount').value) || 1);
+      if (requestedSeats <= 0) return showToast('Sorry, all seats for this ride are full.');
 
       const payMode = document.getElementById('bookingPayMode').value;
       const bookingCode = `RB-${Math.floor(1000 + Math.random() * 9000)}`;
+      const needsApproval = r.requireApproval !== false;
+
+      if (needsApproval) {
+        const existingReqIdx = (r.requests || []).findIndex(q => q.scholarId === profile.scholarId && q.status === 'pending');
+        const nextRequests = [...(r.requests || [])];
+        const reqItem = {
+          id: 'req-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          scholarId: profile.scholarId,
+          name: profile.name,
+          seats: requestedSeats,
+          payMode,
+          bookingCode,
+          status: 'pending',
+          requestedAt: Date.now()
+        };
+        if (existingReqIdx >= 0) {
+          nextRequests[existingReqIdx] = reqItem;
+        } else {
+          nextRequests.push(reqItem);
+        }
+
+        if (isLive && db) {
+          await updateDoc(doc(db, 'rides', r.id), { requests: nextRequests });
+        } else {
+          r.requests = nextRequests;
+          persistLocal();
+          renderRides();
+        }
+        closeModal('bookingModal');
+        showToast('Booking request sent! Waiting for rider approval.');
+        return;
+      }
+
+      // Instant book (when rider disabled manual approval)
       const nextJoined = Array.from(new Set([...(r.joinedBy || []), profile.scholarId]));
       const nextBookings = [
         ...(r.bookings || []),
+        { scholarId: profile.scholarId, name: profile.name, seats: requestedSeats, payMode, bookingCode, bookedAt: Date.now() }
+      ];
+
+      if (isLive && db) {
+        await updateDoc(doc(db, 'rides', r.id), { joinedBy: nextJoined, bookings: nextBookings });
+      } else {
+        r.joinedBy = nextJoined;
+        r.bookings = nextBookings;
+        persistLocal();
+      }
+
+      await ensureRideChat(r, `Booked ${requestedSeats} seat(s) by ${profile.name} (${profile.scholarId}) • Code ${bookingCode}. Auto-deletes in 2 hrs.`);
+      closeModal('bookingModal');
+      switchTab('chat');
+      renderRides();
+      showToast(`Ride booked! OTP/Code: ${bookingCode}`);
+    };
+
+    window.acceptRequest = async function (rideId, reqId) {
+      if (!profile.loggedIn) return syncLoginGate();
+      const r = rides.find(x => x.id === rideId);
+      if (!r || normId(r.ownerScholarId) !== normId(profile.scholarId)) return;
+
+      const reqs = [...(r.requests || [])];
+      const target = reqs.find(q => q.id === reqId);
+      if (!target || target.status !== 'pending') return;
+
+      const totalSeats = parseInt(r.seats) || 1;
+      const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
+      const reqSeats = parseInt(target.seats) || 1;
+
+      if (reqSeats > seatsLeft) {
+        return showToast(`Only ${seatsLeft} seat(s) left. Cannot accept ${reqSeats} seat(s).`);
+      }
+
+      target.status = 'accepted';
+      const nextJoined = Array.from(new Set([...(r.joinedBy || []), target.scholarId]));
+      const nextBookings = [
+        ...(r.bookings || []),
         {
-          scholarId: profile.scholarId,
-          name: profile.name,
-          seats: bookedSeats,
-          payMode,
-          bookingCode,
+          scholarId: target.scholarId,
+          name: target.name,
+          seats: reqSeats,
+          payMode: target.payMode || 'Fuel Split',
+          bookingCode: target.bookingCode || `RB-${Math.floor(1000 + Math.random() * 9000)}`,
           bookedAt: Date.now()
         }
       ];
 
       if (isLive && db) {
-        await updateDoc(doc(db, 'rides', r.id), { joinedBy: nextJoined, bookings: nextBookings });
-        const chatRef = doc(db, 'ride_chats', r.id);
-        const existing = await getDoc(chatRef);
-        if (!existing.exists()) {
-          await setDoc(chatRef, {
-            rideId: r.id,
-            ownerScholarId: r.ownerScholarId,
-            title: `${r.owner} (${r.ownerScholarId}) • ${r.from} → ${r.to}`,
-            createdAt: Date.now(),
-            createdAtMs: Date.now(),
-            messages: [{ sender: 'System', text: `Booked ${bookedSeats} seat(s) by ${profile.name} (${profile.scholarId}) • Code ${bookingCode}. Auto-deletes in 2 hrs.` }]
-          });
-        }
+        await updateDoc(doc(db, 'rides', r.id), { requests: reqs, joinedBy: nextJoined, bookings: nextBookings });
       } else {
+        r.requests = reqs;
         r.joinedBy = nextJoined;
         r.bookings = nextBookings;
-        if (!chats.find(c => c.rideId === r.id)) {
-          chats.unshift({
-            id: 'chat-' + r.id,
-            rideId: r.id,
-            ownerScholarId: r.ownerScholarId,
-            title: `${r.owner} (${r.ownerScholarId}) • ${r.from} → ${r.to}`,
-            createdAtMs: Date.now(),
-            messages: [{ sender: 'System', text: `Booked ${bookedSeats} seat(s) by ${profile.name} (${profile.scholarId}) • Code ${bookingCode}. Auto-deletes in 2 hrs.` }]
-          });
-        }
+        persistLocal();
+      }
+
+      await ensureRideChat(r, `Accepted ${target.name} (${target.scholarId}) • ${reqSeats} seat(s) • Code ${target.bookingCode}.`);
+      renderRides();
+      renderChats();
+      showToast(`Accepted ${target.name}'s request.`);
+    };
+
+    window.rejectRequest = async function (rideId, reqId) {
+      if (!profile.loggedIn) return syncLoginGate();
+      const r = rides.find(x => x.id === rideId);
+      if (!r || normId(r.ownerScholarId) !== normId(profile.scholarId)) return;
+
+      const reqs = (r.requests || []).map(q => q.id === reqId ? { ...q, status: 'rejected' } : q);
+      if (isLive && db) {
+        await updateDoc(doc(db, 'rides', r.id), { requests: reqs });
+      } else {
+        r.requests = reqs;
         persistLocal();
         renderRides();
       }
+      showToast('Request rejected.');
+    };
 
-      closeModal('bookingModal');
-      switchTab('chat');
-      showToast(`Ride booked! OTP/Code: ${bookingCode}`);
+    window.withdrawRequest = async function (rideId) {
+      const r = rides.find(x => x.id === rideId);
+      if (!r) return;
+      const nextReqs = (r.requests || []).filter(q => !(q.scholarId === profile.scholarId && q.status === 'pending'));
+      if (isLive && db) {
+        await updateDoc(doc(db, 'rides', rideId), { requests: nextReqs });
+      } else {
+        r.requests = nextReqs;
+        persistLocal();
+        renderRides();
+      }
+      showToast('Request withdrawn.');
     };
 
     window.joinRide = openBookingModal;
@@ -829,7 +958,8 @@
       if (isLive && db) {
         const nextJoined = (r?.joinedBy || []).filter(id => id !== profile.scholarId);
         const nextBookings = (r?.bookings || []).filter(b => b.scholarId !== profile.scholarId);
-        await updateDoc(doc(db, 'rides', rideId), { joinedBy: nextJoined, bookings: nextBookings });
+        const nextReqs = (r?.requests || []).filter(q => q.scholarId !== profile.scholarId);
+        await updateDoc(doc(db, 'rides', rideId), { joinedBy: nextJoined, bookings: nextBookings, requests: nextReqs });
         if (nextJoined.length === 0) {
           try { await deleteDoc(doc(db, 'ride_chats', rideId)); } catch (_) {}
         }
@@ -837,6 +967,7 @@
         if (r) {
           r.joinedBy = (r.joinedBy || []).filter(id => id !== profile.scholarId);
           r.bookings = (r.bookings || []).filter(b => b.scholarId !== profile.scholarId);
+          r.requests = (r.requests || []).filter(q => q.scholarId !== profile.scholarId);
         }
         chats = chats.filter(c => c.rideId !== rideId);
         persistLocal();
@@ -987,12 +1118,17 @@ Split: ₹${r.fare}`;
 
       document.getElementById('ridesList').innerHTML = filtered.map(r => {
         const isCancelled = r.status === 'cancelled_by_rider';
-        const isMine = profile.scholarId && r.ownerScholarId === profile.scholarId;
-        const isJoined = (r.joinedBy || []).includes(profile.scholarId);
+        const myNormId = normId(profile.scholarId);
+        const isMine = Boolean(myNormId && normId(r.ownerScholarId) === myNormId);
+        const isJoined = Boolean(myNormId && (r.joinedBy || []).some(id => normId(id) === myNormId));
+        const requests = r.requests || [];
+        const pendingRequests = requests.filter(req => req.status === 'pending');
+        const myRequest = requests.find(req => normId(req.scholarId) === myNormId);
         const totalSeats = parseInt(r.seats) || 1;
         const seatsLeft = Math.max(0, totalSeats - getBookedSeatsCount(r));
-        const myBooking = (r.bookings || []).find(b => b.scholarId === profile.scholarId);
+        const myBooking = (r.bookings || []).find(b => normId(b.scholarId) === myNormId);
         const isFull = seatsLeft === 0;
+        const needsApproval = r.requireApproval !== false;
 
         return `
         <div class="bg-white border ${isCancelled ? 'border-red-200 opacity-80' : 'border-slate-200'} rounded-2xl p-4 shadow-sm space-y-2.5">
@@ -1011,12 +1147,21 @@ Split: ₹${r.fare}`;
             </div>
           </div>
 
-          ${isCancelled ? '<div class="text-[11px] bg-red-50 text-red-700 font-semibold px-2.5 py-1 rounded-lg">Cancelled by Rider</div>' : myBooking ? `<div class="text-[11px] bg-emerald-50 text-emerald-800 font-semibold px-2.5 py-1 rounded-lg flex justify-between"><span>Booked (${myBooking.seats} seat)</span><span class="font-mono">${myBooking.bookingCode}</span></div>` : ''}
+          ${isCancelled
+            ? '<div class="text-[11px] bg-red-50 text-red-700 font-semibold px-2.5 py-1 rounded-lg">Cancelled by Rider</div>'
+            : myBooking
+              ? `<div class="text-[11px] bg-emerald-50 text-emerald-800 font-semibold px-2.5 py-1 rounded-lg flex justify-between"><span>Booked (${myBooking.seats} seat)</span><span class="font-mono">${myBooking.bookingCode}</span></div>`
+              : myRequest?.status === 'pending'
+                ? `<div class="text-[11px] bg-amber-50 text-amber-800 font-semibold px-2.5 py-1 rounded-lg flex justify-between"><span>Request Pending (${myRequest.seats} seat)</span><span class="font-mono">${myRequest.bookingCode}</span></div>`
+                : myRequest?.status === 'rejected'
+                  ? `<div class="text-[11px] bg-red-50 text-red-700 font-semibold px-2.5 py-1 rounded-lg">Request Rejected by Rider</div>`
+                  : ''
+          }
 
           <div class="text-xs space-y-1 bg-slate-50 p-2.5 rounded-xl">
             <p><span class="text-indigo-600 font-bold">●</span> ${r.from}</p>
             <p><span class="text-emerald-600 font-bold">●</span> ${r.to}</p>
-            <p class="text-slate-500 pt-1">🕒 ${r.time} • ${seatsLeft} / ${totalSeats} seat(s) left</p>
+            <p class="text-slate-500 pt-1">🕒 ${r.time} • ${seatsLeft} / ${totalSeats} seat(s) left • ${needsApproval ? 'Manual Approval' : 'Instant Book'}</p>
           </div>
 
           <div class="flex gap-1.5 flex-wrap">
@@ -1026,10 +1171,32 @@ Split: ₹${r.fare}`;
           </div>
 
           ${isMine ? `
+            <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 text-xs space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-amber-950">Incoming Requests</span>
+                <span class="text-[10px] font-semibold text-amber-800">${pendingRequests.length} pending</span>
+              </div>
+              ${pendingRequests.length
+                ? pendingRequests.map(req => `
+                    <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-1.5 border border-amber-200/80">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-slate-900 truncate">${req.name || req.scholarId} <span class="font-mono text-[10px] text-indigo-700">(${req.scholarId})</span></p>
+                        <p class="text-[10px] text-slate-500">${req.seats || 1} seat(s) • ${req.payMode || 'Fuel Split'}</p>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="acceptRequest('${r.id}', '${req.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 rounded text-[10px] font-semibold">Accept</button>
+                        <button onclick="rejectRequest('${r.id}', '${req.id}')" class="bg-red-50 hover:bg-red-100 text-red-700 px-2 py-1 rounded text-[10px] font-semibold">Reject</button>
+                      </div>
+                    </div>
+                  `).join('')
+                : `<p class="text-[11px] text-slate-500">No pending requests.</p>`
+              }
+            </div>
+
             <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-2.5 text-xs space-y-1.5">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-indigo-900">Booked Buddies</span>
-                <span class="text-[10px] font-semibold text-indigo-700">${(r.bookings || []).length} booking(s)</span>
+                <span class="font-bold text-indigo-900">Accepted Buddies</span>
+                <span class="text-[10px] font-semibold text-indigo-700">${(r.bookings || []).length} confirmed</span>
               </div>
               ${(r.bookings && r.bookings.length)
                 ? r.bookings.map(b => `
@@ -1041,7 +1208,7 @@ Split: ₹${r.fare}`;
                       <span class="font-mono text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-semibold shrink-0">${b.bookingCode || 'BOOKED'}</span>
                     </div>
                   `).join('')
-                : `<p class="text-[11px] text-slate-500">No bookings yet.</p>`
+                : `<p class="text-[11px] text-slate-500">No accepted bookings yet.</p>`
               }
             </div>
           ` : ''}
@@ -1057,16 +1224,58 @@ Split: ₹${r.fare}`;
                   ? `<button onclick="switchTab('chat')" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-xs font-semibold">Open Chat</button>
                      <button onclick="openUpi('${r.upi}', ${r.fare}, '${r.owner}')" class="px-3 bg-emerald-50 text-emerald-700 py-2 rounded-xl text-xs font-semibold">Pay Online</button>
                      <button onclick="cancelJoinedRide('${r.id}')" class="px-3 bg-red-50 text-red-600 py-2 rounded-xl text-xs font-semibold">Cancel</button>`
-                  : isFull
-                    ? `<button disabled class="flex-1 bg-slate-100 text-slate-400 py-2 rounded-xl text-xs font-semibold cursor-not-allowed">Seat Full</button>`
-                    : `<button onclick="joinRide('${r.id}')" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-xs font-semibold">Join & Chat</button>
-                     <button onclick="openUpi('${r.upi}', ${r.fare}, '${r.owner}')" class="px-3 bg-emerald-50 text-emerald-700 py-2 rounded-xl text-xs font-semibold">Pay Online</button>
-                     <button onclick="sosShare('${r.id}')" class="px-3 bg-amber-50 text-amber-700 py-2 rounded-xl text-xs font-semibold">SOS</button>`
+                  : myRequest?.status === 'pending'
+                    ? `<button onclick="withdrawRequest('${r.id}')" class="flex-1 bg-amber-50 text-amber-800 py-2 rounded-xl text-xs font-semibold">Withdraw Request</button>
+                       <button onclick="sosShare('${r.id}')" class="px-3 bg-slate-100 text-slate-700 py-2 rounded-xl text-xs font-semibold">SOS</button>`
+                    : isFull
+                      ? `<button disabled class="flex-1 bg-slate-100 text-slate-400 py-2 rounded-xl text-xs font-semibold cursor-not-allowed">Seat Full</button>`
+                      : `<button onclick="joinRide('${r.id}')" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-xs font-semibold">${needsApproval ? 'Request Ride' : 'Join & Chat'}</button>
+                       <button onclick="openUpi('${r.upi}', ${r.fare}, '${r.owner}')" class="px-3 bg-emerald-50 text-emerald-700 py-2 rounded-xl text-xs font-semibold">Pay Online</button>
+                       <button onclick="sosShare('${r.id}')" class="px-3 bg-amber-50 text-amber-700 py-2 rounded-xl text-xs font-semibold">SOS</button>`
             }
           </div>
         </div>
         `;
       }).join('') || `<p class="text-center text-xs text-slate-400 py-8">No rides match your search.</p>`;
+      const myNormIdTop = normId(profile.scholarId);
+      const allPendingForMe = [];
+      rides.forEach(r => {
+        if (myNormIdTop && normId(r.ownerScholarId) === myNormIdTop && r.status === 'active') {
+          (r.requests || []).filter(req => req.status === 'pending').forEach(req => {
+            allPendingForMe.push({ ride: r, req });
+          });
+        }
+      });
+      const panel = document.getElementById('incomingRequestsPanel');
+      if (panel) {
+        if (allPendingForMe.length > 0) {
+          panel.classList.remove('hidden');
+          panel.innerHTML = `
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 space-y-2 shadow-sm">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold text-amber-950 uppercase tracking-wide">Action Needed: Ride Requests</h3>
+                <span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full font-bold">${allPendingForMe.length} Pending</span>
+              </div>
+              ${allPendingForMe.map(({ ride, req }) => `
+                <div class="bg-white border border-amber-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">${req.name || req.scholarId} <span class="font-mono text-[10px] text-indigo-700">(${req.scholarId})</span></p>
+                    <p class="text-[10px] text-slate-500 truncate">${ride.from} → ${ride.to} • ${req.seats || 1} seat(s) • ${req.payMode || 'Fuel Split'}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="acceptRequest('${ride.id}', '${req.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Accept</button>
+                    <button onclick="rejectRequest('${ride.id}', '${req.id}')" class="bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Reject</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          panel.classList.add('hidden');
+          panel.innerHTML = '';
+        }
+      }
+
       renderWallet();
       lucide.createIcons();
     }
